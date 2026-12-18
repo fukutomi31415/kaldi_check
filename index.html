@@ -73,11 +73,11 @@
         .accordion-content {
             max-height: 0;
             overflow: hidden;
-            transition: max-height 0.3s ease-out, opacity 0.25s ease-out;
+            transition: max-height 0.32s ease-out, opacity 0.25s ease-out;
             opacity: 0;
         }
         .accordion-content.open {
-            max-height: 400px;
+            max-height: 480px;
             opacity: 1;
         }
     </style>
@@ -110,11 +110,15 @@
     <!-- メインコンテンツ -->
     <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
 
-        <!-- ファーストビュー主役：超シンプルな「飲んだ！」ボタンエリア -->
+        <!-- ファーストビュー主役：大きな「飲んだ！」ボタンエリア -->
         <section class="bg-white rounded-3xl shadow-sm border border-coffee-200/80 p-6 sm:p-8 text-center">
-            <p class="text-xs sm:text-sm font-bold text-coffee-500 mb-3 tracking-wide">
-                今日の試飲コーヒーをワンタップで記録
-            </p>
+            <!-- 日付・時刻チェックラベル -->
+            <div class="mb-3 flex justify-center">
+                <span id="targetDateTimeBadge" class="inline-flex items-center gap-1.5 bg-coffee-50 border border-coffee-200 text-coffee-700 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full">
+                    <i data-lucide="clock" class="w-3.5 h-3.5 text-kaldi-gold"></i>
+                    <span id="targetDateTimeText">今日 12/18 (金) の現在時刻で記録</span>
+                </span>
+            </div>
 
             <!-- 巨大なメインボタン -->
             <button id="mainDrinkBtn" onclick="quickAddRecord()" class="w-full max-w-md mx-auto bg-gradient-to-b from-kaldi-gold to-kaldi-goldHover hover:brightness-105 active:scale-[0.97] text-coffee-900 rounded-2xl py-5 sm:py-6 px-6 shadow-lg shadow-kaldi-gold/25 border-b-4 border-[#977122] transition-all flex flex-col items-center justify-center gap-1 cursor-pointer select-none">
@@ -140,18 +144,37 @@
                 </div>
             </div>
 
-            <!-- 折りたたみアコーディオン：日付・メモを指定して記録 -->
+            <!-- 直前の記録を取り消すボタン -->
+            <div class="mt-4 flex justify-center">
+                <button type="button" id="undoLastBtn" onclick="undoLastRecord()" disabled class="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl border transition disabled:opacity-40 disabled:cursor-not-allowed border-coffee-200 text-coffee-500 hover:bg-coffee-50 hover:text-coffee-700">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    直前の記録を取り消す
+                </button>
+            </div>
+
+            <!-- 折りたたみアコーディオン：日付・時間・メモを指定して記録 -->
             <div class="mt-6 pt-4 border-t border-coffee-100">
                 <button type="button" onclick="toggleAccordion()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-coffee-500 hover:text-coffee-700 transition py-1 px-3 rounded-lg hover:bg-coffee-50">
                     <i data-lucide="plus-circle" id="accordionIcon" class="w-4 h-4 transition-transform duration-200"></i>
-                    <span id="accordionLabel">日付・メモを指定して記録する</span>
+                    <span id="accordionLabel">日付・時間・メモを指定して記録する</span>
                 </button>
 
                 <div id="detailAccordion" class="accordion-content text-left max-w-md mx-auto">
                     <div class="pt-4 space-y-3 bg-coffee-50/70 p-4 rounded-2xl mt-3 border border-coffee-200/70">
-                        <div>
-                            <label for="inputDate" class="block text-xs font-bold text-coffee-700 mb-1">日付</label>
-                            <input type="date" id="inputDate" class="w-full rounded-xl border border-coffee-200 bg-white px-3.5 py-2.5 text-sm text-coffee-700 font-medium focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="inputDate" class="block text-xs font-bold text-coffee-700 mb-1">日付</label>
+                                <input type="date" id="inputDate" oninput="onManualDateTimeChange()" class="w-full rounded-xl border border-coffee-200 bg-white px-3.5 py-2.5 text-sm text-coffee-700 font-medium focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                            </div>
+                            <div>
+                                <label for="inputTime" class="block text-xs font-bold text-coffee-700 mb-1">時間</label>
+                                <input type="time" id="inputTime" oninput="onManualDateTimeChange()" class="w-full rounded-xl border border-coffee-200 bg-white px-3.5 py-2.5 text-sm text-coffee-700 font-medium focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" onclick="resetToNowDateTime()" class="text-[11px] font-bold text-coffee-500 hover:text-coffee-700 underline underline-offset-2">
+                                現在の日時にリセット
+                            </button>
                         </div>
                         <div>
                             <label for="inputMemo" class="block text-xs font-bold text-coffee-700 mb-1">店舗・メモ（任意）</label>
@@ -302,8 +325,8 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-coffee-50 text-coffee-500 text-xs font-bold border-b border-coffee-200/70">
-                            <th class="py-3 px-4 sm:px-6">日付</th>
-                            <th class="py-3 px-4">タイプ</th>
+                            <th class="py-3 px-4 sm:px-6">日時</th>
+                            <th class="py-3 px-4">種類</th>
                             <th class="py-3 px-4 text-right">量</th>
                             <th class="py-3 px-4">店舗・メモ</th>
                             <th class="py-3 px-4 text-center w-16">削除</th>
@@ -391,6 +414,7 @@
         // ==========================================
         const STORAGE_KEY_RECORDS = 'kaldi_coffee_records_v1';
         const STORAGE_KEY_SETTINGS = 'kaldi_coffee_settings_v1';
+        const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
         let records = [];
         let settings = {
@@ -399,7 +423,9 @@
         let currentType = 'hot'; // 'hot' | 'ice'
         let chartUnit = 'count'; // 'count' | 'ml'
         let deleteTargetId = null;
+        let lastAddedRecordId = null; // 取り消し用
         let isAccordionOpen = false;
+        let isManualDateTime = false; // 手動で日付・時刻を変更しているか
 
         // カウントアップアニメーション用（前回の値を保持）
         let prevStats = {
@@ -419,20 +445,71 @@
             lucide.createIcons();
             loadSettings();
             loadRecords();
-            setTodayDate();
+            resetToNowDateTime();
             updateAll(false); // 初回はアニメーションなし
         };
 
         function getTodayString() {
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
             return `${yyyy}-${mm}-${dd}`;
         }
 
-        function setTodayDate() {
+        function getCurrentTimeString() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            return `${hh}:${min}`;
+        }
+
+        function getWeekdayLabel(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return '';
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            return WEEKDAYS[d.getDay()] || '';
+        }
+
+        function formatDisplayDateWithDay(dateStr) {
+            if (!dateStr) return '';
+            const slash = dateStr.replace(/-/g, '/');
+            const wd = getWeekdayLabel(dateStr);
+            return wd ? `${slash} (${wd})` : slash;
+        }
+
+        function resetToNowDateTime() {
             document.getElementById('inputDate').value = getTodayString();
+            document.getElementById('inputTime').value = getCurrentTimeString();
+            isManualDateTime = false;
+            updateTargetDateTimeBadge();
+        }
+
+        function onManualDateTimeChange() {
+            isManualDateTime = true;
+            updateTargetDateTimeBadge();
+        }
+
+        function updateTargetDateTimeBadge() {
+            const badge = document.getElementById('targetDateTimeBadge');
+            const textEl = document.getElementById('targetDateTimeText');
+            const inputDate = document.getElementById('inputDate').value || getTodayString();
+            const inputTime = document.getElementById('inputTime').value || getCurrentTimeString();
+            const todayStr = getTodayString();
+
+            if (!isManualDateTime) {
+                const [, m, d] = todayStr.split('-');
+                const wd = getWeekdayLabel(todayStr);
+                badge.className = 'inline-flex items-center gap-1.5 bg-coffee-50 border border-coffee-200 text-coffee-700 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full';
+                textEl.textContent = `今日 ${Number(m)}/${Number(d)} (${wd}) の現在時刻で記録`;
+            } else {
+                const [y, m, d] = inputDate.split('-');
+                const wd = getWeekdayLabel(inputDate);
+                const prefix = inputDate === todayStr ? '今日 ' : `${y}/`;
+                badge.className = 'inline-flex items-center gap-1.5 bg-kaldi-goldLight border border-kaldi-gold text-coffee-900 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full';
+                textEl.textContent = `指定中：${prefix}${Number(m)}/${Number(d)} (${wd}) ${inputTime}`;
+            }
         }
 
         function loadSettings() {
@@ -460,6 +537,7 @@
                 const saved = localStorage.getItem(STORAGE_KEY_RECORDS);
                 if (saved) {
                     records = JSON.parse(saved);
+                    sortRecords();
                 }
             } catch (e) {
                 console.error('記録の読み込みに失敗:', e);
@@ -498,6 +576,10 @@
             const content = document.getElementById('detailAccordion');
             const icon = document.getElementById('accordionIcon');
             if (isAccordionOpen) {
+                if (!isManualDateTime) {
+                    document.getElementById('inputDate').value = getTodayString();
+                    document.getElementById('inputTime').value = getCurrentTimeString();
+                }
                 content.classList.add('open');
                 icon.style.transform = 'rotate(45deg)';
             } else {
@@ -515,22 +597,28 @@
             void btn.offsetWidth; // リフロー強制
             btn.classList.add('btn-pop');
 
+            const recordDate = isManualDateTime ? (document.getElementById('inputDate').value || getTodayString()) : getTodayString();
+            const recordTime = isManualDateTime ? (document.getElementById('inputTime').value || getCurrentTimeString()) : getCurrentTimeString();
+
             const newRecord = {
                 id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
-                date: getTodayString(),
+                date: recordDate,
+                time: recordTime,
                 type: currentType,
                 volume: settings.cupVolume,
                 memo: ''
             };
 
             records.push(newRecord);
+            lastAddedRecordId = newRecord.id;
             sortAndSave();
             updateAll(true);
-            showToast(`記録しました！☕ +1杯 (${settings.cupVolume}ml)`, 'success');
+            showToast(`記録しました！☕ ${recordTime} (+1杯・${settings.cupVolume}ml)`, 'success', newRecord.id);
         }
 
         function addDetailRecord() {
             const dateInput = document.getElementById('inputDate').value;
+            const timeInput = document.getElementById('inputTime').value || getCurrentTimeString();
             const memoInput = document.getElementById('inputMemo').value.trim();
 
             if (!dateInput) {
@@ -541,26 +629,79 @@
             const newRecord = {
                 id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
                 date: dateInput,
+                time: timeInput,
                 type: currentType,
                 volume: settings.cupVolume,
                 memo: memoInput
             };
 
             records.push(newRecord);
+            lastAddedRecordId = newRecord.id;
             sortAndSave();
 
-            // メモをクリアしてアコーディオンを閉じる
+            // メモをクリアし日時を現在へリセットしてアコーディオンを閉じる
             document.getElementById('inputMemo').value = '';
-            setTodayDate();
+            resetToNowDateTime();
             if (isAccordionOpen) toggleAccordion();
 
             updateAll(true);
-            showToast(`記録しました！☕ +1杯 (${settings.cupVolume}ml)`, 'success');
+            showToast(`記録しました！☕ ${timeInput} (+1杯・${settings.cupVolume}ml)`, 'success', newRecord.id);
+        }
+
+        function sortRecords() {
+            records.sort((a, b) => {
+                // 日付降順
+                if (a.date !== b.date) {
+                    return b.date.localeCompare(a.date);
+                }
+                // 時刻降順（未設定の古いデータは '00:00' として後ろへ）
+                const timeA = a.time || '00:00';
+                const timeB = b.time || '00:00';
+                if (timeA !== timeB) {
+                    return timeB.localeCompare(timeA);
+                }
+                return b.id.localeCompare(a.id);
+            });
         }
 
         function sortAndSave() {
-            records.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id.localeCompare(a.id));
+            sortRecords();
             saveRecordsToStorage();
+        }
+
+        // ==========================================
+        // 取り消し（Undo）処理
+        // ==========================================
+        function undoRecordById(id) {
+            const index = records.findIndex(r => r.id === id);
+            if (index === -1) {
+                showToast('取り消す記録が見つかりませんでした', 'info');
+                return;
+            }
+            records.splice(index, 1);
+            if (lastAddedRecordId === id) {
+                lastAddedRecordId = null;
+            }
+            saveRecordsToStorage();
+            updateAll(true);
+            showToast('直前の記録を取り消しました', 'info');
+        }
+
+        function undoLastRecord() {
+            if (lastAddedRecordId && records.some(r => r.id === lastAddedRecordId)) {
+                undoRecordById(lastAddedRecordId);
+                return;
+            }
+            if (records.length > 0) {
+                // 直前の追加IDが無い場合は先頭（最新の記録）を取り消す
+                undoRecordById(records[0].id);
+            }
+        }
+
+        function updateUndoButtonState() {
+            const btn = document.getElementById('undoLastBtn');
+            if (!btn) return;
+            btn.disabled = records.length === 0;
         }
 
         // ==========================================
@@ -579,6 +720,9 @@
         function confirmDelete() {
             if (!deleteTargetId) return;
             records = records.filter(r => r.id !== deleteTargetId);
+            if (lastAddedRecordId === deleteTargetId) {
+                lastAddedRecordId = null;
+            }
             saveRecordsToStorage();
             closeDeleteModal();
             updateAll(true);
@@ -628,7 +772,6 @@
             function tick(now) {
                 const elapsed = now - startTime;
                 const progress = Math.min(elapsed / duration, 1);
-                // easeOutCubic
                 const ease = 1 - Math.pow(1 - progress, 3);
                 const current = start + (end - start) * ease;
                 el.textContent = formatFn(current);
@@ -649,6 +792,8 @@
             updateYearSelect();
             renderCharts();
             renderHistory();
+            updateUndoButtonState();
+            updateTargetDateTimeBadge();
         }
 
         function updateDashboard(animate) {
@@ -887,10 +1032,15 @@
                 const typeLabel = isIce ? 'アイス' : 'ホット';
                 const vol = Number(r.volume) || settings.cupVolume;
                 const safeMemo = escapeHtml(r.memo || '-');
+                const dateDisplay = formatDisplayDateWithDay(r.date);
+                const timeDisplay = r.time || '--:--';
 
                 return `
                     <tr class="hover:bg-coffee-50/70 transition">
-                        <td class="py-3 px-4 sm:px-6 font-medium whitespace-nowrap tabular-nums">${r.date}</td>
+                        <td class="py-3 px-4 sm:px-6 font-medium whitespace-nowrap tabular-nums">
+                            <span>${dateDisplay}</span>
+                            <span class="ml-1.5 text-xs font-bold text-coffee-500">${timeDisplay}</span>
+                        </td>
                         <td class="py-3 px-4 whitespace-nowrap">
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeClass}">
                                 ${typeLabel}
@@ -911,7 +1061,7 @@
         }
 
         // ==========================================
-        // CSVエクスポート機能（BOM付き）
+        // CSVエクスポート機能（BOM付き・時間列あり）
         // ==========================================
         function exportCSV() {
             if (records.length === 0) {
@@ -920,12 +1070,13 @@
             }
 
             const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
-            const headers = ['日付', 'タイプ', '回数(杯)', '量(ml)', '店舗・メモ'];
+            const headers = ['日付', '時間', '種類', '杯数', '量(ml)', '店舗・メモ'];
             const rows = records.map(r => {
                 const typeStr = r.type === 'ice' ? 'アイス' : 'ホット';
                 const vol = Number(r.volume) || settings.cupVolume;
+                const timeStr = r.time || '--:--';
                 const memo = `"${(r.memo || '').replace(/"/g, '""')}"`;
-                return [r.date, typeStr, 1, vol, memo].join(',');
+                return [r.date, timeStr, typeStr, 1, vol, memo].join(',');
             });
 
             const csvContent = [headers.join(','), ...rows].join('\r\n');
@@ -945,9 +1096,9 @@
         }
 
         // ==========================================
-        // ユーティリティ
+        // ユーティリティ（Undoボタン付きトースト）
         // ==========================================
-        function showToast(message, type = 'success') {
+        function showToast(message, type = 'success', undoId = null) {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
 
@@ -955,17 +1106,36 @@
             if (type === 'error') bgClass = 'bg-red-600 text-white';
             if (type === 'info') bgClass = 'bg-ice-blue text-white';
 
-            toast.className = `toast-animate px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap ${bgClass}`;
-            toast.textContent = message;
+            toast.className = `toast-animate pointer-events-auto px-4 sm:px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-3 whitespace-nowrap ${bgClass}`;
 
-            container.appendChild(toast);
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = message;
+            toast.appendChild(msgSpan);
 
-            setTimeout(() => {
+            let removeTimer = null;
+            const dismissToast = () => {
+                if (removeTimer) clearTimeout(removeTimer);
                 toast.style.opacity = '0';
                 toast.style.transform = 'translate(-50%, 10px)';
                 toast.style.transition = 'all 0.25s ease';
                 setTimeout(() => toast.remove(), 250);
-            }, 2400);
+            };
+
+            if (undoId) {
+                const undoBtn = document.createElement('button');
+                undoBtn.type = 'button';
+                undoBtn.textContent = '取り消す';
+                undoBtn.className = 'bg-kaldi-gold hover:bg-kaldi-goldHover text-coffee-900 text-xs font-extrabold px-2.5 py-1 rounded-lg transition cursor-pointer';
+                undoBtn.onclick = () => {
+                    undoRecordById(undoId);
+                    dismissToast();
+                };
+                toast.appendChild(undoBtn);
+            }
+
+            container.appendChild(toast);
+
+            removeTimer = setTimeout(dismissToast, undoId ? 4000 : 2400);
         }
 
         function escapeHtml(str) {
