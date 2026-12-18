@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カルディ試飲コーヒー記録帳</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        coffee: {
+                            50: '#fbf8f3',  // クリーム背景
+                            100: '#f3ece0',
+                            200: '#e5d5bc',
+                            500: '#6e472b',
+                            700: '#4a2e1b', // コーヒーブラウン（メイン）
+                            800: '#3a2314',
+                            900: '#29180d',
+                        },
+                        kaldi: {
+                            gold: '#c89b3c', // アクセントのゴールド
+                            goldHover: '#b3882f',
+                            goldLight: '#f8eed3',
+                        },
+                        ice: {
+                            blue: '#3b82f6', // アイスのブルー
+                            blueHover: '#2563eb',
+                            blueLight: '#eff6ff',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html { scroll-behavior: smooth; }
+        body {
+            background-color: #fbf8f3;
+            color: #4a2e1b;
+        }
+        /* トーストアニメーション */
+        @keyframes slideInUp {
+            from { transform: translate(-50%, 100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-animate {
+            animation: slideInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* メインボタンの押下ポップ効果 */
+        @keyframes buttonPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.96); }
+            100% { transform: scale(1); }
+        }
+        .btn-pop {
+            animation: buttonPulse 0.25s ease-out;
+        }
+        /* アコーディオンのスムーズな開閉 */
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out, opacity 0.25s ease-out;
+            opacity: 0;
+        }
+        .accordion-content.open {
+            max-height: 400px;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- ヘッダー -->
+    <header class="bg-coffee-700 text-coffee-50 shadow-sm sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-kaldi-gold text-coffee-900 p-2 rounded-xl shadow-inner">
+                    <i data-lucide="coffee" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-wide leading-tight">
+                        カルディ試飲コーヒー記録帳
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-coffee-200 mt-0.5">
+                        1杯 <span id="headerCupVolume" class="font-bold text-kaldi-gold">60</span>ml で自動集計
+                    </p>
+                </div>
+            </div>
+            <button onclick="openSettingsModal()" class="flex items-center gap-1.5 bg-coffee-500/80 hover:bg-coffee-500 text-coffee-50 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm" aria-label="設定">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">設定</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- ファーストビュー主役：超シンプルな「飲んだ！」ボタンエリア -->
+        <section class="bg-white rounded-3xl shadow-sm border border-coffee-200/80 p-6 sm:p-8 text-center">
+            <p class="text-xs sm:text-sm font-bold text-coffee-500 mb-3 tracking-wide">
+                今日の試飲コーヒーをワンタップで記録
+            </p>
+
+            <!-- 巨大なメインボタン -->
+            <button id="mainDrinkBtn" onclick="quickAddRecord()" class="w-full max-w-md mx-auto bg-gradient-to-b from-kaldi-gold to-kaldi-goldHover hover:brightness-105 active:scale-[0.97] text-coffee-900 rounded-2xl py-5 sm:py-6 px-6 shadow-lg shadow-kaldi-gold/25 border-b-4 border-[#977122] transition-all flex flex-col items-center justify-center gap-1 cursor-pointer select-none">
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                    ☕ 飲んだ！
+                </span>
+                <span class="text-sm sm:text-base font-bold text-coffee-800/90">
+                    （+1杯・<span id="btnCupVolume">60</span>ml）
+                </span>
+            </button>
+
+            <!-- ホット／アイス ワンタップトグル -->
+            <div class="mt-5 flex justify-center">
+                <div class="inline-flex bg-coffee-50 p-1.5 rounded-2xl border border-coffee-200 shadow-inner">
+                    <button type="button" id="toggleHot" onclick="selectType('hot')" class="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-coffee-700 text-white shadow-sm">
+                        <i data-lucide="flame" class="w-4 h-4"></i>
+                        ホット
+                    </button>
+                    <button type="button" id="toggleIce" onclick="selectType('ice')" class="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-coffee-500 hover:bg-coffee-100">
+                        <i data-lucide="snowflake" class="w-4 h-4"></i>
+                        アイス
+                    </button>
+                </div>
+            </div>
+
+            <!-- 折りたたみアコーディオン：日付・メモを指定して記録 -->
+            <div class="mt-6 pt-4 border-t border-coffee-100">
+                <button type="button" onclick="toggleAccordion()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-coffee-500 hover:text-coffee-700 transition py-1 px-3 rounded-lg hover:bg-coffee-50">
+                    <i data-lucide="plus-circle" id="accordionIcon" class="w-4 h-4 transition-transform duration-200"></i>
+                    <span id="accordionLabel">日付・メモを指定して記録する</span>
+                </button>
+
+                <div id="detailAccordion" class="accordion-content text-left max-w-md mx-auto">
+                    <div class="pt-4 space-y-3 bg-coffee-50/70 p-4 rounded-2xl mt-3 border border-coffee-200/70">
+                        <div>
+                            <label for="inputDate" class="block text-xs font-bold text-coffee-700 mb-1">日付</label>
+                            <input type="date" id="inputDate" class="w-full rounded-xl border border-coffee-200 bg-white px-3.5 py-2.5 text-sm text-coffee-700 font-medium focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                        </div>
+                        <div>
+                            <label for="inputMemo" class="block text-xs font-bold text-coffee-700 mb-1">店舗・メモ（任意）</label>
+                            <input type="text" id="inputMemo" placeholder="例：〇〇店 / マイルドカルディ" class="w-full rounded-xl border border-coffee-200 bg-white px-3.5 py-2.5 text-sm text-coffee-700 focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                        </div>
+                        <button type="button" onclick="addDetailRecord()" class="w-full bg-coffee-700 hover:bg-coffee-800 active:scale-[0.98] text-white font-bold py-2.5 px-4 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            この内容で記録する
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 集計ダッシュボード（4つのサマリーカード） -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- 1. 今年の合計 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-coffee-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-coffee-500">今年の合計</span>
+                    <span class="bg-kaldi-goldLight text-coffee-700 p-1.5 rounded-lg">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-coffee-700 tabular-nums">
+                        <span id="statYearCount">0</span><span class="text-sm font-bold ml-1 text-coffee-500">杯</span>
+                    </div>
+                    <div class="text-xs text-coffee-500 mt-1 tabular-nums">
+                        <span id="statYearMl">0</span>ml (<span id="statYearL">0.00</span>L)
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 今月の合計 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-coffee-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-coffee-500">今月の合計</span>
+                    <span class="bg-ice-blueLight text-ice-blue p-1.5 rounded-lg">
+                        <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-ice-blue tabular-nums">
+                        <span id="statMonthCount">0</span><span class="text-sm font-bold ml-1 text-coffee-500">杯</span>
+                    </div>
+                    <div class="text-xs text-coffee-500 mt-1 tabular-nums">
+                        <span id="statMonthMl">0</span>ml
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 通算の合計 -->
+            <div class="bg-coffee-700 text-coffee-50 rounded-2xl p-4 sm:p-5 shadow-md flex flex-col justify-between col-span-2 lg:col-span-1">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-coffee-200">通算の合計</span>
+                    <span class="bg-kaldi-gold text-coffee-900 p-1.5 rounded-lg">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-kaldi-gold tabular-nums">
+                        <span id="statTotalCount">0</span><span class="text-sm font-bold ml-1 text-coffee-100">杯</span>
+                    </div>
+                    <div class="text-xs text-coffee-200 mt-1 tabular-nums">
+                        <span id="statTotalMl">0</span>ml (<span id="statTotalL">0.00</span>L)
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-coffee-500/60 text-[11px] text-coffee-100 flex items-center gap-1">
+                        <span>☕ マグ(200ml) 約</span>
+                        <span id="statMugCount" class="font-bold text-kaldi-gold tabular-nums">0.0</span>
+                        <span>杯分</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 月平均 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-coffee-200/80 shadow-sm flex flex-col justify-between col-span-2 lg:col-span-1">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-coffee-500">月平均</span>
+                    <span class="bg-coffee-100 text-coffee-700 p-1.5 rounded-lg">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-coffee-700 tabular-nums">
+                        <span id="statAvgMonthCount">0.0</span><span class="text-sm font-bold ml-1 text-coffee-500">杯/月</span>
+                    </div>
+                    <div class="text-xs text-coffee-500 mt-1 tabular-nums">
+                        約 <span id="statAvgMonthMl">0</span>ml / 月
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- グラフ表示エリア -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            <!-- 月別推移の棒グラフ -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-coffee-200/80 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                    <h2 class="text-base font-bold text-coffee-700 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-kaldi-gold"></i>
+                        月別推移
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <select id="chartYearSelect" onchange="renderCharts()" class="rounded-lg border border-coffee-200 bg-coffee-50 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-coffee-700 focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                            <!-- JSで動的に生成 -->
+                        </select>
+                        <div class="flex bg-coffee-50 p-0.5 rounded-lg border border-coffee-200 text-xs font-bold">
+                            <button id="btnUnitCount" onclick="setChartUnit('count')" class="px-2.5 py-1 rounded-md bg-coffee-700 text-white transition">杯数</button>
+                            <button id="btnUnitMl" onclick="setChartUnit('ml')" class="px-2.5 py-1 rounded-md text-coffee-500 hover:bg-coffee-100 transition">ml</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="monthlyBarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ホット vs アイスの割合ドーナツグラフ -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-coffee-200/80 shadow-sm flex flex-col">
+                <h2 class="text-base font-bold text-coffee-700 flex items-center gap-2 mb-5">
+                    <i data-lucide="pie-chart" class="w-5 h-5 text-ice-blue"></i>
+                    ホット vs アイス
+                </h2>
+                <div class="relative flex-grow min-h-[200px] flex items-center justify-center">
+                    <canvas id="typePieChart"></canvas>
+                    <div id="pieEmptyMessage" class="hidden absolute inset-0 flex items-center justify-center text-sm text-coffee-500">
+                        データがありません
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 履歴一覧・データ管理 -->
+        <section class="bg-white rounded-2xl border border-coffee-200/80 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-coffee-100 flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-bold text-coffee-700 flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-coffee-500"></i>
+                    記録の履歴
+                </h2>
+                <button onclick="exportCSV()" class="flex items-center gap-1.5 bg-coffee-700 hover:bg-coffee-800 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    CSVエクスポート
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-coffee-50 text-coffee-500 text-xs font-bold border-b border-coffee-200/70">
+                            <th class="py-3 px-4 sm:px-6">日付</th>
+                            <th class="py-3 px-4">タイプ</th>
+                            <th class="py-3 px-4 text-right">量</th>
+                            <th class="py-3 px-4">店舗・メモ</th>
+                            <th class="py-3 px-4 text-center w-16">削除</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody" class="divide-y divide-coffee-100 text-sm">
+                        <!-- JSで動的に生成 -->
+                    </tbody>
+                </table>
+            </div>
+            <div id="emptyHistoryMessage" class="hidden py-12 text-center text-coffee-500 text-sm">
+                まだ記録がありません。<br class="sm:hidden">上の「飲んだ！」ボタンから始めましょう☕
+            </div>
+        </section>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="text-center py-8 text-xs text-coffee-500/80">
+        <p>すべてのデータはブラウザ内（localStorage）に自動保存されます。</p>
+    </footer>
+
+    <!-- 設定モーダル -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-coffee-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-coffee-200 overflow-hidden">
+            <div class="bg-coffee-700 text-coffee-50 px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold flex items-center gap-2">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    アプリ設定
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-coffee-200 hover:text-white transition" aria-label="閉じる">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label for="settingCupVolume" class="block text-sm font-bold text-coffee-700 mb-1">
+                        1杯あたりの量 (ml)
+                    </label>
+                    <p class="text-xs text-coffee-500 mb-3">
+                        デフォルトはカルディ試飲カップの目安「60ml」です。
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="settingCupVolume" min="10" max="500" step="5" class="w-full rounded-xl border border-coffee-200 bg-coffee-50 px-3.5 py-2.5 text-coffee-700 font-bold focus:outline-none focus:ring-2 focus:ring-kaldi-gold">
+                        <span class="text-sm font-bold text-coffee-500">ml</span>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-coffee-100 flex justify-end gap-2">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-coffee-500 hover:bg-coffee-100 transition">
+                        キャンセル
+                    </button>
+                    <button onclick="saveSettings()" class="px-5 py-2 rounded-xl text-sm font-bold bg-kaldi-gold hover:bg-kaldi-goldHover text-coffee-900 shadow-sm transition">
+                        保存する
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 削除確認モーダル -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-coffee-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full shadow-xl border border-coffee-200 p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-coffee-700 mb-1">記録を削除しますか？</h3>
+            <p class="text-xs text-coffee-500 mb-5">この操作は元に戻せません。</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeDeleteModal()" class="py-2.5 rounded-xl text-sm font-bold bg-coffee-100 text-coffee-700 hover:bg-coffee-200 transition">
+                    やめる
+                </button>
+                <button onclick="confirmDelete()" class="py-2.5 rounded-xl text-sm font-bold bg-red-600 text-white hover:bg-red-700 transition">
+                    削除する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知コンテナ -->
+    <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full px-4"></div>
+
+    <script>
+        // ==========================================
+        // 定数・状態管理
+        // ==========================================
+        const STORAGE_KEY_RECORDS = 'kaldi_coffee_records_v1';
+        const STORAGE_KEY_SETTINGS = 'kaldi_coffee_settings_v1';
+
+        let records = [];
+        let settings = {
+            cupVolume: 60 // デフォルト 60ml
+        };
+        let currentType = 'hot'; // 'hot' | 'ice'
+        let chartUnit = 'count'; // 'count' | 'ml'
+        let deleteTargetId = null;
+        let isAccordionOpen = false;
+
+        // カウントアップアニメーション用（前回の値を保持）
+        let prevStats = {
+            yearCount: 0, yearMl: 0,
+            monthCount: 0, monthMl: 0,
+            totalCount: 0, totalMl: 0
+        };
+
+        // Chart.js インスタンス
+        let barChartInstance = null;
+        let pieChartInstance = null;
+
+        // ==========================================
+        // 初期化処理
+        // ==========================================
+        window.onload = function() {
+            lucide.createIcons();
+            loadSettings();
+            loadRecords();
+            setTodayDate();
+            updateAll(false); // 初回はアニメーションなし
+        };
+
+        function getTodayString() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function setTodayDate() {
+            document.getElementById('inputDate').value = getTodayString();
+        }
+
+        function loadSettings() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.cupVolume && Number(parsed.cupVolume) > 0) {
+                        settings.cupVolume = Number(parsed.cupVolume);
+                    }
+                }
+            } catch (e) {
+                console.error('設定の読み込みに失敗:', e);
+            }
+            updateVolumeLabels();
+        }
+
+        function updateVolumeLabels() {
+            document.getElementById('headerCupVolume').textContent = settings.cupVolume;
+            document.getElementById('btnCupVolume').textContent = settings.cupVolume;
+        }
+
+        function loadRecords() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_RECORDS);
+                if (saved) {
+                    records = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error('記録の読み込みに失敗:', e);
+                records = [];
+            }
+        }
+
+        function saveRecordsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+            } catch (e) {
+                console.error('記録の保存に失敗:', e);
+                showToast('保存に失敗しました', 'error');
+            }
+        }
+
+        // ==========================================
+        // ホット / アイス 切り替え・アコーディオン
+        // ==========================================
+        function selectType(type) {
+            currentType = type;
+            const btnHot = document.getElementById('toggleHot');
+            const btnIce = document.getElementById('toggleIce');
+
+            if (type === 'hot') {
+                btnHot.className = 'flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-coffee-700 text-white shadow-sm';
+                btnIce.className = 'flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-coffee-500 hover:bg-coffee-100';
+            } else {
+                btnIce.className = 'flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-ice-blue text-white shadow-sm';
+                btnHot.className = 'flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-coffee-500 hover:bg-coffee-100';
+            }
+        }
+
+        function toggleAccordion() {
+            isAccordionOpen = !isAccordionOpen;
+            const content = document.getElementById('detailAccordion');
+            const icon = document.getElementById('accordionIcon');
+            if (isAccordionOpen) {
+                content.classList.add('open');
+                icon.style.transform = 'rotate(45deg)';
+            } else {
+                content.classList.remove('open');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        // ==========================================
+        // 記録追加処理（クイック ＆ 詳細）
+        // ==========================================
+        function quickAddRecord() {
+            const btn = document.getElementById('mainDrinkBtn');
+            btn.classList.remove('btn-pop');
+            void btn.offsetWidth; // リフロー強制
+            btn.classList.add('btn-pop');
+
+            const newRecord = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                date: getTodayString(),
+                type: currentType,
+                volume: settings.cupVolume,
+                memo: ''
+            };
+
+            records.push(newRecord);
+            sortAndSave();
+            updateAll(true);
+            showToast(`記録しました！☕ +1杯 (${settings.cupVolume}ml)`, 'success');
+        }
+
+        function addDetailRecord() {
+            const dateInput = document.getElementById('inputDate').value;
+            const memoInput = document.getElementById('inputMemo').value.trim();
+
+            if (!dateInput) {
+                showToast('日付を選択してください', 'error');
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                date: dateInput,
+                type: currentType,
+                volume: settings.cupVolume,
+                memo: memoInput
+            };
+
+            records.push(newRecord);
+            sortAndSave();
+
+            // メモをクリアしてアコーディオンを閉じる
+            document.getElementById('inputMemo').value = '';
+            setTodayDate();
+            if (isAccordionOpen) toggleAccordion();
+
+            updateAll(true);
+            showToast(`記録しました！☕ +1杯 (${settings.cupVolume}ml)`, 'success');
+        }
+
+        function sortAndSave() {
+            records.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id.localeCompare(a.id));
+            saveRecordsToStorage();
+        }
+
+        // ==========================================
+        // 削除処理
+        // ==========================================
+        function requestDelete(id) {
+            deleteTargetId = id;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        function confirmDelete() {
+            if (!deleteTargetId) return;
+            records = records.filter(r => r.id !== deleteTargetId);
+            saveRecordsToStorage();
+            closeDeleteModal();
+            updateAll(true);
+            showToast('記録を削除しました', 'info');
+        }
+
+        // ==========================================
+        // 設定モーダル処理
+        // ==========================================
+        function openSettingsModal() {
+            document.getElementById('settingCupVolume').value = settings.cupVolume;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const val = parseInt(document.getElementById('settingCupVolume').value, 10);
+            if (isNaN(val) || val <= 0 || val > 2000) {
+                showToast('1〜2000の数値を入力してください', 'error');
+                return;
+            }
+            settings.cupVolume = val;
+            try {
+                localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+            } catch (e) {
+                console.error(e);
+            }
+            updateVolumeLabels();
+            closeSettingsModal();
+            showToast(`1杯の量を ${val}ml に変更しました`, 'success');
+        }
+
+        // ==========================================
+        // カウントアップアニメーション
+        // ==========================================
+        function animateValue(elId, start, end, duration = 450, formatFn = v => Math.round(v).toLocaleString()) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (start === end) {
+                el.textContent = formatFn(end);
+                return;
+            }
+            const startTime = performance.now();
+            function tick(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                // easeOutCubic
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const current = start + (end - start) * ease;
+                el.textContent = formatFn(current);
+                if (progress < 1) {
+                    requestAnimationFrame(tick);
+                } else {
+                    el.textContent = formatFn(end);
+                }
+            }
+            requestAnimationFrame(tick);
+        }
+
+        // ==========================================
+        // 全体更新・集計・描画
+        // ==========================================
+        function updateAll(animate = true) {
+            updateDashboard(animate);
+            updateYearSelect();
+            renderCharts();
+            renderHistory();
+        }
+
+        function updateDashboard(animate) {
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth() + 1;
+
+            let yearCount = 0;
+            let yearMl = 0;
+            let monthCount = 0;
+            let monthMl = 0;
+            let totalCount = records.length;
+            let totalMl = 0;
+
+            const uniqueMonths = new Set();
+
+            records.forEach(r => {
+                const vol = Number(r.volume) || settings.cupVolume;
+                totalMl += vol;
+
+                const parts = r.date.split('-');
+                const y = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10);
+
+                uniqueMonths.add(`${y}-${m}`);
+
+                if (y === currentYear) {
+                    yearCount++;
+                    yearMl += vol;
+                    if (m === currentMonth) {
+                        monthCount++;
+                        monthMl += vol;
+                    }
+                }
+            });
+
+            const monthDenominator = uniqueMonths.size > 0 ? uniqueMonths.size : 1;
+            const avgMonthCount = totalCount > 0 ? (totalCount / monthDenominator).toFixed(1) : '0.0';
+            const avgMonthMl = totalCount > 0 ? Math.round(totalMl / monthDenominator) : 0;
+            const mugCount = (totalMl / 200).toFixed(1);
+
+            if (animate) {
+                animateValue('statYearCount', prevStats.yearCount, yearCount);
+                animateValue('statYearMl', prevStats.yearMl, yearMl);
+                animateValue('statMonthCount', prevStats.monthCount, monthCount);
+                animateValue('statMonthMl', prevStats.monthMl, monthMl);
+                animateValue('statTotalCount', prevStats.totalCount, totalCount);
+                animateValue('statTotalMl', prevStats.totalMl, totalMl);
+            } else {
+                document.getElementById('statYearCount').textContent = yearCount.toLocaleString();
+                document.getElementById('statYearMl').textContent = yearMl.toLocaleString();
+                document.getElementById('statMonthCount').textContent = monthCount.toLocaleString();
+                document.getElementById('statMonthMl').textContent = monthMl.toLocaleString();
+                document.getElementById('statTotalCount').textContent = totalCount.toLocaleString();
+                document.getElementById('statTotalMl').textContent = totalMl.toLocaleString();
+            }
+
+            document.getElementById('statYearL').textContent = (yearMl / 1000).toFixed(2);
+            document.getElementById('statTotalL').textContent = (totalMl / 1000).toFixed(2);
+            document.getElementById('statMugCount').textContent = mugCount;
+            document.getElementById('statAvgMonthCount').textContent = avgMonthCount;
+            document.getElementById('statAvgMonthMl').textContent = avgMonthMl.toLocaleString();
+
+            prevStats = { yearCount, yearMl, monthCount, monthMl, totalCount, totalMl };
+        }
+
+        function updateYearSelect() {
+            const select = document.getElementById('chartYearSelect');
+            const prevSelected = select.value;
+            const currentYear = new Date().getFullYear();
+
+            const yearsSet = new Set([currentYear]);
+            records.forEach(r => {
+                const y = parseInt(r.date.split('-')[0], 10);
+                if (!isNaN(y)) yearsSet.add(y);
+            });
+
+            const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+            select.innerHTML = sortedYears.map(y => `<option value="${y}">${y}年</option>`).join('');
+
+            if (prevSelected && yearsSet.has(parseInt(prevSelected, 10))) {
+                select.value = prevSelected;
+            } else {
+                select.value = currentYear;
+            }
+        }
+
+        function setChartUnit(unit) {
+            chartUnit = unit;
+            const btnCount = document.getElementById('btnUnitCount');
+            const btnMl = document.getElementById('btnUnitMl');
+
+            if (unit === 'count') {
+                btnCount.className = 'px-2.5 py-1 rounded-md bg-coffee-700 text-white transition';
+                btnMl.className = 'px-2.5 py-1 rounded-md text-coffee-500 hover:bg-coffee-100 transition';
+            } else {
+                btnMl.className = 'px-2.5 py-1 rounded-md bg-coffee-700 text-white transition';
+                btnCount.className = 'px-2.5 py-1 rounded-md text-coffee-500 hover:bg-coffee-100 transition';
+            }
+            renderCharts();
+        }
+
+        function renderCharts() {
+            const selectedYear = parseInt(document.getElementById('chartYearSelect').value, 10) || new Date().getFullYear();
+
+            const monthlyCounts = new Array(12).fill(0);
+            const monthlyMls = new Array(12).fill(0);
+            let hotTotal = 0;
+            let iceTotal = 0;
+
+            records.forEach(r => {
+                const parts = r.date.split('-');
+                const y = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10) - 1;
+                const vol = Number(r.volume) || settings.cupVolume;
+
+                if (y === selectedYear && m >= 0 && m < 12) {
+                    monthlyCounts[m] += 1;
+                    monthlyMls[m] += vol;
+                }
+
+                if (r.type === 'ice') iceTotal++;
+                else hotTotal++;
+            });
+
+            // 1. 棒グラフ
+            const ctxBar = document.getElementById('monthlyBarChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+
+            const isCount = chartUnit === 'count';
+            const barData = isCount ? monthlyCounts : monthlyMls;
+
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                    datasets: [{
+                        label: isCount ? '杯数' : '量 (ml)',
+                        data: barData,
+                        backgroundColor: '#c89b3c',
+                        hoverBackgroundColor: '#4a2e1b',
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => isCount ? `${ctx.raw} 杯` : `${ctx.raw.toLocaleString()} ml`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { precision: 0, color: '#6e472b' },
+                            grid: { color: '#f3ece0' }
+                        },
+                        x: {
+                            ticks: { color: '#4a2e1b' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            // 2. ドーナツグラフ
+            const ctxPie = document.getElementById('typePieChart').getContext('2d');
+            const emptyMsg = document.getElementById('pieEmptyMessage');
+            if (pieChartInstance) pieChartInstance.destroy();
+
+            if (hotTotal === 0 && iceTotal === 0) {
+                emptyMsg.classList.remove('hidden');
+            } else {
+                emptyMsg.classList.add('hidden');
+                pieChartInstance = new Chart(ctxPie, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['ホット', 'アイス'],
+                        datasets: [{
+                            data: [hotTotal, iceTotal],
+                            backgroundColor: ['#4a2e1b', '#3b82f6'],
+                            hoverBackgroundColor: ['#3a2314', '#2563eb'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    color: '#4a2e1b',
+                                    padding: 16,
+                                    font: { family: '"Noto Sans JP", sans-serif', weight: 'bold' }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => {
+                                        const total = hotTotal + iceTotal;
+                                        const pct = total > 0 ? Math.round((ctx.raw / total) * 100) : 0;
+                                        return `${ctx.label}: ${ctx.raw}杯 (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('historyTableBody');
+            const emptyMsg = document.getElementById('emptyHistoryMessage');
+
+            if (records.length === 0) {
+                tbody.innerHTML = '';
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            tbody.innerHTML = records.map(r => {
+                const isIce = r.type === 'ice';
+                const badgeClass = isIce
+                    ? 'bg-ice-blueLight text-ice-blue border-ice-blue/20'
+                    : 'bg-coffee-100 text-coffee-700 border-coffee-200';
+                const typeLabel = isIce ? 'アイス' : 'ホット';
+                const vol = Number(r.volume) || settings.cupVolume;
+                const safeMemo = escapeHtml(r.memo || '-');
+
+                return `
+                    <tr class="hover:bg-coffee-50/70 transition">
+                        <td class="py-3 px-4 sm:px-6 font-medium whitespace-nowrap tabular-nums">${r.date}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeClass}">
+                                ${typeLabel}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-right font-bold text-coffee-700 whitespace-nowrap tabular-nums">${vol}ml</td>
+                        <td class="py-3 px-4 text-coffee-500 max-w-[180px] truncate" title="${safeMemo}">${safeMemo}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="requestDelete('${r.id}')" class="text-coffee-200 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition" aria-label="削除">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // CSVエクスポート機能（BOM付き）
+        // ==========================================
+        function exportCSV() {
+            if (records.length === 0) {
+                showToast('エクスポートするデータがありません', 'error');
+                return;
+            }
+
+            const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+            const headers = ['日付', 'タイプ', '回数(杯)', '量(ml)', '店舗・メモ'];
+            const rows = records.map(r => {
+                const typeStr = r.type === 'ice' ? 'アイス' : 'ホット';
+                const vol = Number(r.volume) || settings.cupVolume;
+                const memo = `"${(r.memo || '').replace(/"/g, '""')}"`;
+                return [r.date, typeStr, 1, vol, memo].join(',');
+            });
+
+            const csvContent = [headers.join(','), ...rows].join('\r\n');
+            const blob = new Blob([bom, csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `kaldi_coffee_log_${todayStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('CSVファイルをダウンロードしました', 'success');
+        }
+
+        // ==========================================
+        // ユーティリティ
+        // ==========================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            let bgClass = 'bg-coffee-700 text-coffee-50 border border-kaldi-gold/40';
+            if (type === 'error') bgClass = 'bg-red-600 text-white';
+            if (type === 'info') bgClass = 'bg-ice-blue text-white';
+
+            toast.className = `toast-animate px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap ${bgClass}`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, 10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2400);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
